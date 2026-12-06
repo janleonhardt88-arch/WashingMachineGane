@@ -87,6 +87,31 @@ const SND={
   tap(){tone(900,.03,'triangle',.03)},
 };
 const sfx=n=>SND[n]&&SND[n]();
+// ---------- music ----------
+// A quiet, bouncy 8-bar loop, scheduled a little ahead from the frame loop. Tempo creeps up with the chaos.
+const TUNE=[76,79,76,72,74,76,0,79, 81,0,81,79,77,0,81,0, 79,83,79,74,77,79,0,74, 76,74,72,0,67,0,72,0,
+            69,72,76,72,69,72,76,0, 65,69,72,69,77,0,76,74, 74,0,79,0,71,74,79,77, 76,0,72,0,72,0,0,0];
+const BASS=[48,53,55,48,45,53,55,48];
+const MUSIC_VOL=.028;
+let muT=0,muStep=0;
+function mnote(midi,t,d,type,v){
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(440*Math.pow(2,(midi-69)/12),t);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);
+}
+function musicTick(){
+  if(!AC||cfg.muted||!live()){muT=0;return;}
+  const t=AC.currentTime,step=60/(124+G.chaos*.45)/2; // one eighth note
+  if(muT<t)muT=t+.06;
+  while(muT<t+.25){
+    const i=muStep%TUNE.length,bar=BASS[(i>>3)%BASS.length],n=TUNE[i];
+    if(n)mnote(n,muT,step*.9,'triangle',MUSIC_VOL);
+    if(i%4===0)mnote(bar-12,muT,step*1.6,'sine',MUSIC_VOL*1.5);
+    else if(i%4===2){mnote(bar+12,muT,step*.5,'square',MUSIC_VOL*.3);mnote(bar+19,muT,step*.5,'square',MUSIC_VOL*.3);}
+    muT+=step;muStep++;
+  }
+}
 const buzz=ms=>{try{if(!cfg.muted&&navigator.vibrate)navigator.vibrate(ms);}catch(e){}};
 
 // ---------- state ----------
@@ -548,7 +573,7 @@ function intro(n){
 }
 function begin(n){
   try{const A=window.AudioContext||window.webkitAudioContext;if(A&&!AC)AC=new A();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
-  applyLayout();newDay(n);showOnly(null);
+  applyLayout();newDay(n);showOnly(null);muStep=0;
 }
 function end(why){
   G.over=true;P.task=null;K.task=null;
@@ -620,6 +645,7 @@ function frame(ts){
   if(typeof drawOverlay!=='function')return; // art scripts still loading
   const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(!G.paused){if(live())update(dt);updFx(dt);}
+  musicTick();
   draw();drawHud();
 }
 requestAnimationFrame(frame);
