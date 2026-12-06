@@ -650,6 +650,9 @@ function frame(ts){
 }
 requestAnimationFrame(frame);
 
+// installable app: the service worker makes it work offline (only on a real web address)
+try{if(/^https?:/.test(location.protocol||'')&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+
 // dev hooks: ?demo=<day> jumps into a busy scene, window.__game is used by the bot test
 window.__game={get G(){return G},update,updFx,draw,begin,tap,tapKid,tapSock,tapPuddle,TAP,nextHint,get L(){return L}};
 const dm=/[?&]demo=(\d+)/.exec(location.search||'');
